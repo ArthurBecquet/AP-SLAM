@@ -135,6 +135,39 @@ final class PreAdmissionTest extends TestCase
         $this->assertRefus(['pc_telephone' => 'abc'], 'pc_telephone');
     }
 
+    public function testTelephoneFrancaisEtEtranger(): void
+    {
+        foreach (['0612345678', '06 12 34 56 78', '+33612345678', '+32470123456', '+441632960961'] as $ok) {
+            $this->assertTrue(Validation::telephoneValide($ok), $ok);
+        }
+        foreach (['061234567', '06123456789', '+3361234567', '+336123456789', '+1234567', '+1234567890123456', '32470123456', '1111111111'] as $ko) {
+            $this->assertFalse(Validation::telephoneValide($ko), $ko);
+        }
+        $this->assertTrue($this->enregistrer(['telephone' => '+32 470 12 34 56'])['ok']);
+        $this->assertSame('+32470123456', $this->pdo->query('SELECT telephone FROM patient WHERE num_patient <> 1')->fetchColumn());
+    }
+
+    public function testRefusDateNaissanceIncoherente(): void
+    {
+        $this->assertRefus(['date_naissance' => '12/12/1600'], 'date_naissance');
+        $this->assertRefus(['date_naissance' => '16/11/1906'], 'date_naissance');        // plus de 120 ans
+        $this->assertRefus(['date_naissance' => '18/11/2026'], 'date_naissance');        // demain
+        $this->assertTrue($this->enregistrer(['date_naissance' => '17/11/1906'])['ok']); // 120 ans pile
+    }
+
+    public function testSeulsLesServicesDeSoins(): void
+    {
+        $this->assertSame([1 => 'Chirurgie', 2 => 'Neurologie'], $this->service->listes($this->secretaire)['service']);
+        $this->assertRefus(['service' => '4'], 'service'); // Administration
+        $this->assertRefus(['service' => '5'], 'service'); // Informatique
+    }
+
+    public function testRefusNumSecuTropLong(): void
+    {
+        $this->assertRefus(['num_secu' => str_repeat('1', 60)], 'num_secu');
+        $this->assertRefus(['num_secu' => '1781259178033240'], 'num_secu'); // 16 caractères
+    }
+
     public function testRefusFormatNumSecu(): void
     {
         $this->assertRefus(['num_secu' => '1 78 12 59 178 033 99'], 'num_secu');

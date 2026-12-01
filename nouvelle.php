@@ -100,7 +100,7 @@ require __DIR__ . '/app/haut.php';
             <?php elseif ($rechercheFaite): ?><span class="badge orange">Patient non trouvé – remplissez ses informations</span><?php endif; ?>
         </h2>
         <div class="recherche">
-            <?= champ('num_secu', 'N° de sécurité sociale *', $v, $erreurs) ?>
+            <?= champ('num_secu', 'N° de sécurité sociale * (15 caractères)', $v, $erreurs, 'maxlength="15"') ?>
             <button type="submit" name="action" value="rechercher" class="bouton">Rechercher</button>
         </div>
     </section>
@@ -113,7 +113,7 @@ require __DIR__ . '/app/haut.php';
             <?= champ('date_naissance', 'Date de naissance * (JJ/MM/AAAA)', $v, $erreurs, $verrou) ?>
             <?= champ('adresse', 'Adresse *', $v, $erreurs, $verrou) ?>
             <?= champ('ville', 'Ville *', $v, $erreurs, $verrou) ?>
-            <?= champ('telephone', 'Téléphone *', $v, $erreurs, $verrou) ?>
+            <?= champ('telephone', 'Téléphone * (10 chiffres, ou +… si étranger)', $v, $erreurs, $verrou) ?>
             <?= champ('email', 'Email', $v, $erreurs, $verrou) ?>
         </div>
     </section>
@@ -144,7 +144,7 @@ require __DIR__ . '/app/haut.php';
         <div class="grille">
             <?= champ('pc_nom', 'Nom *', $v, $erreurs) ?>
             <?= champ('pc_prenom', 'Prénom *', $v, $erreurs) ?>
-            <?= champ('pc_telephone', 'Téléphone *', $v, $erreurs) ?>
+            <?= champ('pc_telephone', 'Téléphone * (10 chiffres, ou +… si étranger)', $v, $erreurs) ?>
             <?= champ('pc_lien', 'Lien avec le patient', $v, $erreurs) ?>
         </div>
     </section>
@@ -159,4 +159,5 @@ require __DIR__ . '/app/haut.php';
         <button type="submit" name="action" value="enregistrer" class="bouton">Enregistrer</button>
     </div>
 </form>
+<script src="nouvelle.js?v=<?= filemtime(__DIR__ . '/nouvelle.js') ?>"></script>
 <?php require __DIR__ . '/app/bas.php';

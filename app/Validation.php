@@ -33,9 +33,16 @@ final class Validation
         return $premier === '1' ? 'H' : ($premier === '2' ? 'F' : null);
     }
 
+    /** Supprime espaces, points et tirets. */
+    public static function normaliserTelephone(?string $tel): string
+    {
+        return preg_replace('/[\s.\-]/', '', (string) $tel);
+    }
+
+    /** France : 10 chiffres (ou +33 et 9 chiffres). Étranger : + indicatif, 8 à 15 chiffres en tout. */
     public static function telephoneValide(?string $tel): bool
     {
-        return (bool) preg_match('/^(0[1-9]\d{8}|\+33[1-9]\d{8})$/', preg_replace('/[\s.\-]/', '', (string) $tel));
+        return (bool) preg_match('/^(0[1-9]\d{8}|\+33[1-9]\d{8}|\+(?!33)[1-9]\d{7,14})$/', self::normaliserTelephone($tel));
     }
 
     public static function emailValide(?string $email): bool

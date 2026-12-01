@@ -54,7 +54,7 @@ final class BaseDeTest
                 num_personne_confiance INTEGER NOT NULL REFERENCES personne_confiance(num_personne_confiance));
         SQL);
 
-        $pdo->exec("INSERT INTO service VALUES (1,'Chirurgie'),(2,'Neurologie')");
+        $pdo->exec("INSERT INTO service VALUES (1,'Chirurgie'),(2,'Neurologie'),(4,'Administration'),(5,'Informatique')");
         $pdo->exec("INSERT INTO profil VALUES (1,'Secrétaire médicale'),(2,'Médecin'),(3,'Département administratif'),(4,'Informaticien')");
         $pdo->exec("INSERT INTO organisme VALUES (1,'CPAM du Nord')");
         $pdo->exec("INSERT INTO mutuelle VALUES (1,'Harmonie Mutuelle',1),(2,'MGEN',1)");

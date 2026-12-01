@@ -20,6 +20,12 @@ final class PreAdmission
         'pc_nom', 'pc_prenom', 'pc_telephone', 'pc_lien',
     ];
 
+    /** Âge maximum accepté pour un patient (évite les dates comme 1500 ou 1600). */
+    public const AGE_MAX = 120;
+
+    /** Services où l'on n'hospitalise pas de patient : jamais proposés ni acceptés. */
+    private const SERVICES_SANS_PATIENT = ['Administration', 'Informatique'];
+
     private PDO $pdo;
 
     public function __construct(PDO $pdo)
@@ -63,10 +69,19 @@ final class PreAdmission
     {
         self::exigerSecretaire($utilisateur);
         return [
-            'service'   => $this->reference('SELECT num_service, libelle_service FROM service ORDER BY libelle_service'),
+            'service'   => $this->servicesDeSoins(),
             'organisme' => $this->reference('SELECT num_organisme, nom_organisme FROM organisme ORDER BY nom_organisme'),
             'mutuelle'  => $this->reference('SELECT num_mutuelle, nom_mutuelle FROM mutuelle ORDER BY nom_mutuelle'),
         ];
+    }
+
+    /** Services de soins uniquement (id => libellé). */
+    private function servicesDeSoins(): array
+    {
+        return array_filter(
+            $this->reference('SELECT num_service, libelle_service FROM service ORDER BY libelle_service'),
+            fn (string $libelle) => !in_array($libelle, self::SERVICES_SANS_PATIENT, true)
+        );
     }
 
     private function reference(string $sql): array
@@ -104,7 +119,7 @@ final class PreAdmission
     {
         $err = [];
         $listes = [
-            'service'   => $this->reference('SELECT num_service, libelle_service FROM service'),
+            'service'   => $this->servicesDeSoins(),
             'organisme' => $this->reference('SELECT num_organisme, nom_organisme FROM organisme'),
             'mutuelle'  => $this->reference('SELECT num_mutuelle, nom_mutuelle FROM mutuelle'),
         ];
@@ -126,13 +141,15 @@ final class PreAdmission
                 $err['date_naissance'] = 'Date de naissance invalide (JJ/MM/AAAA).';
             } elseif ($d > $aujourdhui) {
                 $err['date_naissance'] = 'La date de naissance ne peut pas être dans le futur.';
+            } elseif ($d < $aujourdhui->modify('-' . self::AGE_MAX . ' years')) {
+                $err['date_naissance'] = 'Date de naissance incohérente : le patient aurait plus de ' . self::AGE_MAX . ' ans.';
             }
             self::texte($err, 'adresse', $s['adresse'], 'Adresse', 150);
             self::texte($err, 'ville', $s['ville'], 'Ville', 80);
             if (Validation::vide($s['telephone'])) {
                 $err['telephone'] = 'Téléphone : champ obligatoire.';
             } elseif (!Validation::telephoneValide($s['telephone'])) {
-                $err['telephone'] = 'Téléphone invalide (ex. 06 12 34 56 78).';
+                $err['telephone'] = 'Téléphone invalide : 10 chiffres (ex. 0612345678), ou + et indicatif pour un numéro étranger (ex. +32470123456).';
             }
             if (!Validation::vide($s['email'])) {
                 if (!Validation::emailValide($s['email'])) {
@@ -147,7 +164,7 @@ final class PreAdmission
         if (Validation::vide($s['service'])) {
             $err['service'] = 'Service : champ obligatoire.';
         } elseif (!isset($listes['service'][(int) $s['service']])) {
-            $err['service'] = 'Service inconnu.';
+            $err['service'] = 'Service inconnu ou sans hospitalisation.';
         }
         if (Validation::vide($s['date_entree'])) {
             $err['date_entree'] = "Date d'entrée : champ obligatoire.";
@@ -183,7 +200,7 @@ final class PreAdmission
         if (Validation::vide($s['pc_telephone'])) {
             $err['pc_telephone'] = 'Téléphone de la personne à prévenir : champ obligatoire.';
         } elseif (!Validation::telephoneValide($s['pc_telephone'])) {
-            $err['pc_telephone'] = 'Téléphone de la personne à prévenir invalide (ex. 06 12 34 56 78).';
+            $err['pc_telephone'] = 'Téléphone de la personne à prévenir invalide : 10 chiffres (ex. 0612345678), ou + et indicatif pour un numéro étranger (ex. +32470123456).';
         }
         if (mb_strlen(trim($s['pc_lien'])) > 50) {
             $err['pc_lien'] = 'Lien avec le patient trop long (50 caractères max).';
@@ -246,7 +263,7 @@ final class PreAdmission
                 )->execute([
                     $numSecu, mb_strtoupper($s['nom']), $s['prenom'],
                     Validation::date($s['date_naissance'])->format('Y-m-d'), Validation::sexeDepuisNumSecu($numSecu),
-                    $s['adresse'], $s['ville'], $s['telephone'], $s['email'] === '' ? null : $s['email'],
+                    $s['adresse'], $s['ville'], Validation::normaliserTelephone($s['telephone']), $s['email'] === '' ? null : $s['email'],
                     $mutuelle, $adherent, $mutuelle === null ? null : $jour,
                 ]);
                 $numPatient = (int) $this->pdo->lastInsertId();
@@ -271,7 +288,7 @@ final class PreAdmission
                 'INSERT INTO personne_confiance (nom_personne_confiance, prenom_personne_confiance,
                                                  telephone_personne_confiance, lien_avec_patient)
                  VALUES (?, ?, ?, ?)'
-            )->execute([mb_strtoupper($s['pc_nom']), $s['pc_prenom'], $s['pc_telephone'], $s['pc_lien'] === '' ? null : $s['pc_lien']]);
+            )->execute([mb_strtoupper($s['pc_nom']), $s['pc_prenom'], Validation::normaliserTelephone($s['pc_telephone']), $s['pc_lien'] === '' ? null : $s['pc_lien']]);
             $numPc = (int) $this->pdo->lastInsertId();
 
             $this->pdo->prepare(
